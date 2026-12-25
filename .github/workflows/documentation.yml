@@ -5,10 +5,13 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: "0 12 * * *" # after the daily Joern release, which starts at 07:00 UTC
+  workflow_dispatch:
 
 jobs:
   checks:
-    if: github.event_name != 'push'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v1
@@ -33,6 +36,16 @@ jobs:
       - uses: actions/setup-node@v1
         with:
           node-version: '12.x'
+      - name: Fetch latest querydb.json
+        run: |
+          # pulling latest json
+          ./updateQdbJson.sh
+          # sanity check, reviews should happen in joern repo
+          jq -e 'type == "array" and length > 0 and all(.[];
+            (.name | type == "string") and
+            (.traversalAsString | type == "string") and
+            (.language | type == "string") and
+            (.tags | type == "array"))' static/json/querydb.json
       - name: Add key to allow access to repository
         env:
           SSH_AUTH_SOCK: /tmp/ssh_agent.sock
