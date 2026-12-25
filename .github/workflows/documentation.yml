@@ -14,10 +14,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-node@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '12.x'
+          node-version: '24.x'
       - name: Test Build
         run: |
           if [ -e yarn.lock ]; then
@@ -32,10 +32,10 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-node@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '12.x'
+          node-version: '24.x'
       - name: Fetch latest querydb.json
         run: |
           # pulling latest json

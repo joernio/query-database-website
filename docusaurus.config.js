@@ -6,7 +6,11 @@ module.exports = {
   url: 'https://queries.github.io/',
   baseUrl: '/',
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'warn',
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
+  },
   favicon: 'img/favicon.ico',
   organizationName: 'joernio',
   projectName: 'query-database-website',

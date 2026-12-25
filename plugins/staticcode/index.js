@@ -19,15 +19,19 @@ module.exports = function (context, options) {
     return {first: firstPadded, second: secondPadded};
   }
 
+  // Joern exports a traversal as `{ cpg => ... }`, older versions as `cpg => ...`
   const formatTraversal = (traversalAsString) => {
-    const lines = traversalAsString.split('\n')
-    lines.shift()
-    const whitespacePrefix = lines[0].match(/^\s*/)[0]
-    const replace = new RegExp("^" + whitespacePrefix, "g")
-    const clean = lines.map(function(line) {
-      return line.replace(replace, "")
-    }).join('\n')
-    return "({" + clean + "}).l"
+    const trimmed = traversalAsString.trim();
+    const withoutBraces = trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed.slice(1, -1) : trimmed;
+    const lines = withoutBraces
+      .replace(/^\s*cpg\s*=>[^\S\n]*\n?/, "")
+      .trimEnd()
+      .split("\n");
+    const indent = lines[0].match(/^\s*/)[0];
+    const clean = lines
+      .map(line => line.startsWith(indent) ? line.slice(indent.length) : line)
+      .join("\n");
+    return "({" + clean + "}).l";
   }
 
   return {
