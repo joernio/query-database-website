@@ -5532,11 +5532,6 @@ isobject@^3.0.1:
   resolved "https://registry.yarnpkg.com/isobject/-/isobject-3.0.1.tgz#4e431e92b11a9731636aa1f9c8d1ccbcfdab78df"
   integrity sha512-WhB9zCku7EGTj/HQQRz5aUQEUeoQZH2bWcltRErOpymJ4boYE6wL9Tbr23krRPSZ+C5zqNSrSw+Cc7sZZ4b7vg==
 
-itemsjs@^2.4.4:
-  version "2.4.4"
-  resolved "https://registry.yarnpkg.com/itemsjs/-/itemsjs-2.4.4.tgz#9c86d8d587c31e489453be7645a7a88ec307db93"
-  integrity sha512-NlSLz1EdFs0GzRkvWt6nKRcP6WH555pDpVWmAu5RaNa6GKtccM539a1sa94ImXCA1LfPGPWgamO+NU5XcxiA6g==
-
 jest-util@^29.7.0:
   version "29.7.0"
   resolved "https://registry.yarnpkg.com/jest-util/-/jest-util-29.7.0.tgz#23c2b62bfb22be82b44de98055802ff3710fc0bc"
