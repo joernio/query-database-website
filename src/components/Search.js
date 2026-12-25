@@ -1,286 +1,225 @@
 const itemsjs = require('itemsjs');
 
-import React, { useState }  from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Code from '@site/src/components/Code';
 import {usePluginData} from '@docusaurus/useGlobalData';
-import { Button, Card, TextField } from '@material-ui/core';
 
-import { makeStyles } from '@material-ui/core/styles';
-import FormLabel from '@material-ui/core/FormLabel';
-import FormControl from '@material-ui/core/FormControl';
-import FormGroup from '@material-ui/core/FormGroup';
-import FormControlLabel from '@material-ui/core/FormControlLabel';
-import FormHelperText from '@material-ui/core/FormHelperText';
-import Checkbox from '@material-ui/core/Checkbox';
+const REPO_URL = 'https://github.com/joernio/joern/tree/master/querydb';
+const NO_FILTERS = {language: [], tags: []};
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    display: 'flex',
-  },
-  formControl: {
-    margin: theme.spacing(3),
-    width: '100%'
-  },
-}));
+const toggle = (values, value) =>
+  values.includes(value) ? values.filter(v => v !== value) : [...values, value];
 
-const ShinyFilters = ({ filters, onChange }) => {
-  const actualData = {
-    language: filters.language.reduce((a, x) => ({...a, [x]: false}), {}),
-    tags: filters.tags.reduce((a, x) => ({...a, [x]: false}), {}),
-  };
+// Query titles and descriptions use backticks for inline code
+const InlineCode = ({ text }) =>
+  text.split(/`([^`]+)`/).map((part, i) => i % 2 ? <code key={i}>{part}</code> : part);
 
-  const classes = useStyles();
-  const [state, setState] = React.useState(actualData);
-  const { tags, language } = state;
+const FilterGroup = ({ title, buckets, selected, onToggle }) => (
+  <fieldset className="qdb-filter-group">
+    <legend>{title}</legend>
+    {buckets.map(({ key, doc_count }) => (
+      <label key={key} className="qdb-filter">
+        <input
+          type="checkbox"
+          name={key}
+          checked={selected.includes(key)}
+          onChange={() => onToggle(key)} />
+        <span className="qdb-filter-name">{key}</span>
+        <span className="qdb-filter-count">{doc_count}</span>
+      </label>
+    ))}
+  </fieldset>
+);
 
-  const handleChange = (event) => {
-    const nextState = {language: state.language, tags: {...state.tags, [event.target.name]: event.target.checked }};
-    onChange(nextState);
-    setState(nextState);
-  };
+const CopyButton = ({ text }) => {
+  const [label, setLabel] = useState('Copy');
+  const timer = useRef();
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  const handleLanguageChange = (event) => {
-    const nextState = {tags: state.tags, language: {...state.language, [event.target.name]: event.target.checked }};
-    onChange(nextState);
-    setState(nextState);
+  const handleClick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setLabel('Copied');
+    } catch (e) {
+      setLabel('Copy failed');
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setLabel('Copy'), 1500);
   };
 
   return (
-    <div>
-      <FormControl component="fieldset" className={classes.formControl}>
-        <FormLabel component="legend"><h3>Language</h3></FormLabel>
-        <FormGroup>
-          {Object.entries(actualData.language).map(entry =>(
-            <FormControlLabel
-              key={entry[0]}
-              control={<Checkbox checked={language[entry[0]]} onChange={handleLanguageChange} name={entry[0]} />}
-              label={entry[0]}
-            />
-          ))}
-        </FormGroup>
-      </FormControl>
-
-      <FormControl component="fieldset" className={classes.formControl}>
-        <FormLabel component="legend"><h3>Tags</h3></FormLabel>
-        <FormGroup>
-          {Object.entries(actualData.tags).map(entry =>(
-            <FormControlLabel
-              key={entry[0]}
-              control={<Checkbox checked={tags[entry[0]]} onChange={handleChange} name={entry[0]} />}
-              label={entry[0]}
-            />
-          ))}
-        </FormGroup>
-      </FormControl>
-    </div>
-  )
-}
-
-const CopyButton = ({ textAreaId }) => {
-  const initialText = "COPY TO CLIPBOARD"
-  const [buttonText, setButtonText] = useState(initialText)
-
-  const handleButtonClick = (e, selectionId) => {
-    var textArea = document.querySelector("#" + selectionId)
-    // Removing the hidden class and later adding it again on the text
-    // are is necessary because the clipboard API refuses to copy
-    // content from a DOM element that is not visible
-    textArea.classList.remove("hidden")
-    textArea.select()
-    var didCopy = document.execCommand("copy")
-    setButtonText("COPIED!")
-    textArea.classList.add("hidden")
-    setTimeout(() => { setButtonText(initialText) }, 1000)
-  }
-
-  return (
-    <div>
-      <Button variant="contained" color="primary"
-        className="search-result-copy"
-        onClick={(e) => handleButtonClick(e, textAreaId)}>
-        {buttonText}
-      </Button>
-    </div>
-  )
+    <button type="button" className="qdb-copy" onClick={handleClick} aria-live="polite">
+      {label}
+    </button>
+  );
 };
 
-const MatchingExample = ({ positiveExample, negativeExample}) => {
-  const buttonTextShow = "SHOW MATCHING EXAMPLES"
-  const buttonTextHide = "HIDE MATCHING EXAMPLES"
-
-  const [text, setText] = useState(buttonTextHide);
-  const [hidden, setHidden] = useState(false);
-
-  const handleButtonClick = (e) => {
-    setHidden(!hidden)
-    if (hidden) {
-      setText(buttonTextHide)
-    } else {
-      setText(buttonTextShow)
-    }
-  }
-
-  return (
-    <div className="search-matching-examples">
-      <div className="search-matching-examples-btns">
-        <Button className="btn-matching-examples" variant="contained" onClick={handleButtonClick}>{text}</Button>
-      </div>
-      { !hidden &&
-      <div className="search-matching-examples-code">
-        { positiveExample &&
-        <div className="search-matching-examples-code-first">
-          <span>the query matches:</span>
-          <Code language="java" highlightedCode={ positiveExample } />
+const Examples = ({ positive, negative }) => (
+  <details className="qdb-examples">
+    <summary>Code examples</summary>
+    <div className="qdb-examples-grid">
+      {positive &&
+        <div className="qdb-example qdb-example-match">
+          <h4>The query matches</h4>
+          <Code highlightedCode={positive} />
         </div>
-        }
-        { negativeExample &&
-          <div className="search-matching-examples-code-second">
-            <span>the query does not match:</span>
-            <Code language="java" highlightedCode={ negativeExample } />
-          </div>
-        }
-      </div>
+      }
+      {negative &&
+        <div className="qdb-example">
+          <h4>The query does not match</h4>
+          <Code highlightedCode={negative} />
+        </div>
       }
     </div>
-  )
-};
+  </details>
+);
 
-const Results = (props) => {
-  const options = props.results.map(r => {
-    const hasMatchingExample = r.positiveExampleHighlighted || r.negativeExampleHighlighted;
+const Query = ({ query, filters, onToggle }) => {
+  const { name, title, description, author, language, tags } = query;
+  const positive = query.positiveExampleHighlighted;
+  const negative = query.negativeExampleHighlighted;
 
-    return (
-    <Card className="main-card mdc-elevation--z10" key={r.name} >
-      <div className="search-result">
-        <div><h2><span className="search-result-name">{r.name}</span></h2></div>
-        <div>
-          <h4>{r.title}</h4>
-          <p>
-            {r.description}
-          </p>
-          CPGQL Query:
-          <Code language="js" highlightedCode={ r.highlightedTraversal } />
-          <textarea readOnly className="hidden" value={ r.formattedTraversal } id={r.name} />
+  const chip = (group, value) => (
+    <button
+      key={group + value}
+      type="button"
+      className="qdb-chip"
+      aria-pressed={filters[group].includes(value)}
+      title={`Filter by ${value}`}
+      onClick={() => onToggle(group, value)}>
+      {value}
+    </button>
+  );
+
+  return (
+    <article className="qdb-query" id={name}>
+      <div className="qdb-query-about">
+        <h2><a href={`#${name}`}>{name}</a></h2>
+        <h3><InlineCode text={title} /></h3>
+        {description.trim() !== '-' && <p><InlineCode text={description} /></p>}
+        <div className="qdb-chips">
+          {chip('language', language)}
+          {tags.filter(tag => tag !== language).map(tag => chip('tags', tag))}
         </div>
-        <div><span className="search-result-author">author: {r.author}</span></div>
-        <div><span className="search-result-tags">tags: {r.tags.join(',')}</span></div>
-        <CopyButton textAreaId={r.name} />
-
-        { hasMatchingExample &&
-          <MatchingExample
-            positiveExample={ r.positiveExampleHighlighted }
-            negativeExample={ r.negativeExampleHighlighted }
-            />
-        }
+        <p className="qdb-author">by {author}</p>
       </div>
-    </Card>
-  )})
-
-  return <div>{options}</div>
-}
+      <div className="qdb-query-code">
+        <div className="qdb-panel">
+          <CopyButton text={query.formattedTraversal} />
+          <Code highlightedCode={query.highlightedTraversal} />
+        </div>
+        {(positive || negative) && <Examples positive={positive} negative={negative} />}
+      </div>
+    </article>
+  );
+};
 
 const Search = () => {
-  var pluginData = usePluginData('staticcode');
-  var itemsJsIdx = itemsjs(pluginData.qdb, {
-    sortings: {
-      name_asc: {
-        field: 'name',
-        order: 'asc'
+  const { qdb } = usePluginData('staticcode');
+  const [text, setText] = useState('');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const searchInput = useRef();
+
+  useEffect(() => {
+    const focusSearch = (e) => {
+      const isTyping = e.target.matches('input:not([type="checkbox"]), textarea, [contenteditable]');
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping) {
+        e.preventDefault();
+        searchInput.current.focus();
       }
+    };
+    document.addEventListener('keydown', focusSearch);
+    return () => document.removeEventListener('keydown', focusSearch);
+  }, []);
+
+  const index = useMemo(() => itemsjs(qdb, {
+    sortings: {
+      name_asc: {field: 'name', order: 'asc'}
     },
     aggregations: {
-      tags: {
-        title: 'Tags',
-        size: 20,
-        conjunction: false,
-      },
-      language: {
-        title: 'Language',
-        size: 20,
-        conjunction: false,
-      }
+      tags: {title: 'Tags', size: 100, conjunction: false},
+      language: {title: 'Language', size: 100, conjunction: false}
     },
     searchableFields: ['name', 'title', 'description', 'tags']
-  });
+  }), [qdb]);
 
-  const initialSearch = itemsJsIdx.search({per_page: 100, sort: 'name_asc'}).data;
+  const search = (options) =>
+    index.search({per_page: qdb.length, sort: 'name_asc', ...options}).data;
 
-  const initialAggregations = initialSearch.aggregations;
-  const initialFilters = {
-    language: initialAggregations.language.buckets.map((x) => { return x.key }),
-    tags: initialAggregations.tags.buckets.map((x) => { return x.key }),
-  }
+  const facets = useMemo(() => search({}).aggregations, [index]);
+  const results = useMemo(
+    () => search(text ? {query: text, filters} : {filters}).items,
+    [index, text, filters]
+  );
 
-  const [data, setData] = useState({
-    results: initialSearch.items,
-  });
-  const [selectedFilters, setSelectedFilters] = useState({language: [], tags: []});
-  const [searchQuery, setSearchQuery] = useState('');
+  const handleToggle = (group, value) =>
+    setFilters(current => ({...current, [group]: toggle(current[group], value)}));
 
-  const handleQueryChange = (e) => {
-    const updatedQuery = e.target.value.slice(0);
-    triggerSearch(updatedQuery, selectedFilters)
-    setSearchQuery(updatedQuery)
-  }
+  const handleClear = () => {
+    setText('');
+    setFilters(NO_FILTERS);
+  };
 
-  const triggerSearch = (query, filterSelection) => {
-    let searchOptions = {
-      per_page: 100,
-      sort: 'name_asc',
-      filters: filterSelection,
-    }
-    if (typeof query !== 'undefined' && query.length > 0) {
-      searchOptions['query'] = query;
-    }
-    const result = itemsJsIdx.search(searchOptions);
-    setData({
-      results: result.data.items,
-    })
-  }
-
-  const onShinyFilterChange = (state) => {
-    const mappedTags = Object.keys(state.tags).filter(key => {
-      return state.tags[key];
-    });
-    const mappedLanguage = Object.keys(state.language).filter(key => {
-      return state.language[key];
-    })
-
-    const selected = {
-      tags: mappedTags,
-      language: mappedLanguage
-    };
-
-    setSelectedFilters(selected)
-    triggerSearch(searchQuery, selected)
-  }
+  const filterCount = filters.language.length + filters.tags.length;
+  const isFiltered = filterCount > 0 || text.length > 0;
 
   return (
-    <div className="search-wrapper">
-      <div className="filler"></div>
-      <div className="search">
-        <div className="search-facets">
-          <ShinyFilters filters={initialFilters} onChange={onShinyFilterChange} />
-          <div class="contribute">Contribute to the Joern Query Database on GitHub:<br /><a href="https://github.com/joernio/joern/tree/master/querydb">https://github.com/joernio/joern/tree/master/querydb</a></div>
-        </div>
-        <div className="search-input">
-          <div className="search-field">
-            <TextField
-              id="standard-basic"
-              label="Search for queries..."
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              color="primary"
-              onChange={handleQueryChange} />
+    <div className="qdb">
+      <header className="qdb-header">
+        <h1>Joern Query Database</h1>
+        <input
+          ref={searchInput}
+          type="search"
+          className="qdb-search"
+          placeholder="Search queries (press / to focus)"
+          aria-label="Search queries"
+          value={text}
+          onChange={e => setText(e.target.value)} />
+        <a className="qdb-contribute" href={REPO_URL}>Contribute on GitHub</a>
+      </header>
+
+      <div className="qdb-body">
+        <aside className="qdb-sidebar">
+          <button
+            type="button"
+            className="qdb-filters-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="qdb-filters"
+            onClick={() => setFiltersOpen(!filtersOpen)}>
+            {filtersOpen ? 'Hide filters' : 'Show filters'}{filterCount > 0 && ` (${filterCount} active)`}
+          </button>
+          <div id="qdb-filters" className={filtersOpen ? 'qdb-filters qdb-filters-open' : 'qdb-filters'}>
+            <FilterGroup
+              title="Language"
+              buckets={facets.language.buckets}
+              selected={filters.language}
+              onToggle={value => handleToggle('language', value)} />
+            <FilterGroup
+              title="Tags"
+              buckets={facets.tags.buckets}
+              selected={filters.tags}
+              onToggle={value => handleToggle('tags', value)} />
           </div>
-          <div className="search-results">
-            <Results results={data.results} />
+        </aside>
+
+        <section className="qdb-results" aria-label="Queries">
+          <div className="qdb-status">
+            <span role="status">
+              {isFiltered ? `${results.length} of ${qdb.length} queries` : `${qdb.length} queries`}
+            </span>
+            {isFiltered && <button type="button" onClick={handleClear}>Clear search and filters</button>}
           </div>
-        </div>
+          {results.map(query => (
+            <Query key={query.name} query={query} filters={filters} onToggle={handleToggle} />
+          ))}
+          {results.length === 0 &&
+            <p className="qdb-empty">No query matches. Try a shorter search term or remove a filter.</p>
+          }
+        </section>
       </div>
     </div>
-  )
-}
+  );
+};
 
 export default Search;
