@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 12 * * *" # after the daily Joern release, which starts at 07:00 UTC
+    - cron: "0 12 * * 1" # Mondays, after the daily Joern release, which starts at 07:00 UTC
   workflow_dispatch:
 
 jobs:
