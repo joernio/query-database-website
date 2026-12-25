@@ -19,15 +19,7 @@ jobs:
         with:
           node-version: '24.x'
       - name: Test Build
-        run: |
-          if [ -e yarn.lock ]; then
-          yarn install --frozen-lockfile
-          elif [ -e package-lock.json ]; then
-          npm ci
-          else
-          npm i
-          fi
-          npm run build
+        run: node build.mjs
   gh-release:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -46,11 +38,8 @@ jobs:
             (.traversalAsString | type == "string") and
             (.language | type == "string") and
             (.tags | type == "array"))' static/json/querydb.json
-      # Runs before the deploy key is added, so that packages can't read it
       - name: Build
-        run: |
-          yarn install --frozen-lockfile
-          yarn build
+        run: node build.mjs
       - name: Add key to allow access to repository
         env:
           SSH_AUTH_SOCK: /tmp/ssh_agent.sock
@@ -67,10 +56,14 @@ jobs:
           IdentityFile ~/.ssh/id_rsa
           EOT
       - name: Release to GitHub Pages
-        env:
-          USE_SSH: true
-          GIT_USER: git
         run: |
           git config --global user.email "actions@gihub.com"
           git config --global user.name "gh-actions"
-          npx docusaurus deploy --skip-build
+          # GitHub Pages serves the gh-pages branch, so its content is replaced with the new build
+          git clone --depth 1 --branch gh-pages "git@github.com:$GITHUB_REPOSITORY.git" gh-pages
+          cd gh-pages
+          git rm -r --quiet .
+          cp -R ../build/. .
+          git add --all
+          git commit --quiet --allow-empty -m "Deploy website - based on $GITHUB_SHA"
+          git push origin gh-pages

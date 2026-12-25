@@ -2,35 +2,35 @@
   font-family: 'Poppins';
   font-weight: 400;
   font-display: swap;
-  src: url('../fonts/poppins-latin-400-normal.woff2') format('woff2');
+  src: url('fonts/poppins-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Poppins';
   font-weight: 500;
   font-display: swap;
-  src: url('../fonts/poppins-latin-500-normal.woff2') format('woff2');
+  src: url('fonts/poppins-latin-500-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Poppins';
   font-weight: 600;
   font-display: swap;
-  src: url('../fonts/poppins-latin-600-normal.woff2') format('woff2');
+  src: url('fonts/poppins-latin-600-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Space Mono';
   font-weight: 400;
   font-display: swap;
-  src: url('../fonts/space-mono-latin-400-normal.woff2') format('woff2');
+  src: url('fonts/space-mono-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Space Mono';
   font-weight: 700;
   font-display: swap;
-  src: url('../fonts/space-mono-latin-700-normal.woff2') format('woff2');
+  src: url('fonts/space-mono-latin-700-normal.woff2') format('woff2');
 }
 
 :root {
@@ -43,26 +43,44 @@
   --qdb-muted: #aeb8ae;
   --qdb-header-height: 4.5rem;
   --qdb-font-family-mono: 'Space Mono', monospace;
+  --qdb-font-family-code: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --qdb-font-family: 'Poppins', sans-serif;
+}
 
-  --ifm-color-primary: var(--qdb-green);
-  --ifm-background-color: var(--qdb-ground);
-  --ifm-font-family-base: 'Poppins', sans-serif;
-  --ifm-code-font-size: 100%;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html {
   background: var(--qdb-ground);
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* The page brings its own header */
-nav.navbar,
-footer.footer {
-  display: none;
+a {
+  color: var(--qdb-green);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--qdb-font-family-code);
 }
 
 .qdb {
   min-height: 100vh;
+  margin: 0;
+  font-family: var(--qdb-font-family);
   background: var(--qdb-ground);
   color: var(--qdb-text);
   line-height: 1.6;
@@ -95,7 +113,8 @@ footer.footer {
 
 .qdb-header h1 {
   margin: 0;
-  font-family: var(--ifm-font-family-base);
+  line-height: 1.25;
+  font-family: var(--qdb-font-family);
   font-size: 1.125rem;
   font-weight: 600;
 }
@@ -222,6 +241,10 @@ footer.footer {
   font-variant-numeric: tabular-nums;
 }
 
+.qdb-filter-group:not(.qdb-show-all) .qdb-filter-extra:not(:has(:checked)) {
+  display: none;
+}
+
 .qdb-filter-more {
   margin: 0.25rem 0.5rem 0;
   font-size: 0.85rem;
@@ -325,11 +348,6 @@ footer.footer {
   scroll-margin-top: var(--qdb-header-height);
 }
 
-.qdb-query h2 {
-  margin: 0;
-  font: inherit;
-}
-
 .qdb-list-header,
 .qdb .qdb-row {
   display: grid;
@@ -358,6 +376,15 @@ footer.footer {
   color: var(--qdb-green);
 }
 
+/* Sorting arrow */
+.qdb-column[data-direction='down']::after {
+  content: ' ↓';
+}
+
+.qdb-column[data-direction='up']::after {
+  content: ' ↑';
+}
+
 .qdb .qdb-row {
   align-items: center;
   width: 100%;
@@ -366,6 +393,12 @@ footer.footer {
   background: none;
   color: var(--qdb-text);
   text-align: left;
+  list-style: none;
+  cursor: pointer;
+}
+
+.qdb-row::-webkit-details-marker {
+  display: none;
 }
 
 .qdb .qdb-row:hover {
@@ -381,7 +414,7 @@ footer.footer {
   transform: rotate(-45deg);
 }
 
-.qdb-query-open .qdb-row::after {
+.qdb-query[open] .qdb-row::after {
   border-color: var(--qdb-green);
   transform: rotate(45deg);
 }
@@ -416,7 +449,7 @@ footer.footer {
   overflow-wrap: anywhere;
 }
 
-.qdb-query-open .qdb-row-title {
+.qdb-query[open] .qdb-row-title {
   color: var(--qdb-green);
 }
 
@@ -443,10 +476,6 @@ footer.footer {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 1.5rem 2.5rem;
   padding: 0.5rem 0.5rem 2rem 6.5rem;
-}
-
-.qdb-detail[hidden] {
-  display: none;
 }
 
 .qdb-permalink {
@@ -593,13 +622,36 @@ footer.footer {
 
 .qdb-example h4 {
   margin: 0 0 0.375rem;
-  font-family: var(--ifm-font-family-base);
+  font-family: var(--qdb-font-family);
   font-size: 0.875rem;
   font-weight: 500;
 }
 
 .qdb-example-match h4 {
   color: var(--qdb-green);
+}
+
+/* Syntax colors */
+
+.qdb-comment {
+  color: #999;
+}
+
+.qdb-string {
+  color: #7ec699;
+}
+
+.qdb-keyword {
+  color: #cc99cd;
+}
+
+.qdb-number,
+.qdb-function {
+  color: #f08d49;
+}
+
+.qdb-operator {
+  color: #67cdcc;
 }
 
 /* Smaller screens */

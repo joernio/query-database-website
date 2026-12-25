@@ -7,7 +7,7 @@ const LABELS = {
     javascript: 'JavaScript',
     php: 'PHP',
   },
-  tags: {
+  tag: {
     badfn: 'Dangerous function',
     badimpl: 'Faulty implementation',
     default: 'In default scan',
